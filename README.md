@@ -1,10 +1,19 @@
+<p align="center">
+  <img src="assets/codepact-banner.svg" alt="Codepact" width="860">
+</p>
+
+<p align="center">
+  <em>A deployed contract only ever hands a caller a number. Codepact makes sure that number means one thing.</em>
+</p>
+
+---
+
 # Codepact Core
 
 **Codepact** is the error-code contract between a Soroban workspace and everyone
-who calls it. A deployed contract only ever hands a client a number. If two
-contracts in the same protocol both return `300`, or a variant quietly shifts
-because someone inserted a line above it, every integrator downstream is
-silently broken and nothing in the build says so.
+who calls it. If two contracts in the same protocol both return `300`, or a
+variant quietly shifts because someone inserted a line above it, every
+integrator downstream is silently broken and nothing in the build says so.
 
 `codepact-core` is the analyzer and library at the centre of Codepact. It reads
 the `#[contracterror]` enums across a workspace, builds one registry of every
@@ -98,7 +107,20 @@ src/analyze.js    rules and findings
 src/report.js     text and Markdown reporters
 test/             node:test suites, no install required
 examples/         a clean workspace and a deliberately broken one
+assets/           brand mark and banner
 ```
+
+## Brand
+
+The mark is two hexagonal contract plates locked together with a seal pressed
+into the join: two independent contracts, one agreement about what a code means.
+
+| | |
+| --- | --- |
+| Navy | `#0B1020` |
+| Amber seal | `#F5A524` |
+| Cyan link | `#22D3EE` |
+| Off-white | `#F5F0E8` |
 
 ## Contributing
 
