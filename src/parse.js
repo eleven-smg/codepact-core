@@ -9,7 +9,7 @@
 
 import { blankComments } from "./comments.js"
 
-const ATTRIBUTE = "#[contracterror]"
+const ATTRIBUTE = /#\[\s*(?:::\s*)?(?:(?:r#)?[_\p{XID_Start}]\p{XID_Continue}*\s*::\s*)*contracterror\s*\]/gu
 const IDENT_CHAR = /[A-Za-z0-9_]/
 
 /**
@@ -35,16 +35,15 @@ export function parseContractErrors(source, filePath = "<memory>") {
 	const lineOffsets = buildLineOffsets(clean)
 	const found = []
 
-	let cursor = 0
-	while (true) {
-		const attributeAt = clean.indexOf(ATTRIBUTE, cursor)
-		if (attributeAt === -1) break
-		cursor = attributeAt + ATTRIBUTE.length
+	const attributes = [...clean.matchAll(ATTRIBUTE)]
+	let skipUntil = 0
+	for (const [i, attribute] of attributes.entries()) {
+		const attributeAt = attribute.index
+		if (attributeAt < skipUntil) continue
+		const cursor = attributeAt + attribute[0].length
 
-		// Only look for the enum keyword before the next attribute, so an
-		// attribute that is not followed by an enum cannot swallow the next one.
-		const nextAttribute = clean.indexOf(ATTRIBUTE, cursor)
-		const limit = nextAttribute === -1 ? clean.length : nextAttribute
+		// An attribute without an enum must not swallow the next declaration.
+		const limit = attributes[i + 1]?.index ?? clean.length
 
 		const keywordAt = findEnumKeyword(clean, cursor, limit)
 		if (keywordAt === -1) continue
@@ -65,7 +64,7 @@ export function parseContractErrors(source, filePath = "<memory>") {
 			variants: parseVariants(clean.slice(bodyStart + 1, bodyEnd), bodyStart + 1, lineOffsets),
 		})
 
-		cursor = bodyEnd + 1
+		skipUntil = bodyEnd + 1
 	}
 
 	return found

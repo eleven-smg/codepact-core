@@ -112,3 +112,51 @@ test("a trailing comma does not produce an empty variant", () => {
 	assert.equal(withTrailingComma[0].variants.length, 1)
 	assert.equal(withoutTrailingComma[0].variants.length, 1)
 })
+
+test("reads qualified attributes and keeps the attribute and variant lines", () => {
+	const source = [
+		"#[soroban_sdk::contracterror]",
+		"#[repr(u32)]",
+		"pub enum RouterError {",
+		"    PairNotFound = 300,",
+		"}",
+		"#[ ::my_crate :: r#type ::",
+		"   contracterror ]",
+		"enum VaultError { Empty = 400 }",
+	].join("\n")
+
+	assert.deepEqual(
+		parseContractErrors(source).map(({ name, line, variants }) => [name, line, variants]),
+		[
+			["RouterError", 1, [{ name: "PairNotFound", value: 300, line: 4 }]],
+			["VaultError", 6, [{ name: "Empty", value: 400, line: 8 }]],
+		],
+	)
+})
+
+test("allows whitespace and stops at the next contracterror attribute", () => {
+	const source = [
+		"#[contracterror]",
+		"pub struct Other;",
+		"#[ contracterror ]",
+		"enum First { A = 1 }",
+		"#[sdk::contracterror]",
+		"enum Second { B = 2 }",
+	].join("\n")
+
+	assert.deepEqual(
+		parseContractErrors(source).map(({ name, line }) => [name, line]),
+		[["First", 3], ["Second", 5]],
+	)
+})
+
+test("ignores commented and similarly named attributes", () => {
+	const source = [
+		"// #[sdk::contracterror]",
+		"#[sdk::contracterror_extra]",
+		"#[sdk::not_contracterror]",
+		"enum Other { A = 1 }",
+	].join("\n")
+
+	assert.deepEqual(parseContractErrors(source), [])
+})
