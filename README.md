@@ -88,14 +88,14 @@ console.log(toMarkdown(enums, findings))
 ## What the parser understands
 
 The parser is lexical, not a full Rust front end, so that it can run anywhere.
-It recognises `#[contracterror]` enums with explicit decimal or hexadecimal
-discriminants, implicit discriminants, per-variant attributes such as `#[cfg]`,
-and trailing commas. It correctly ignores anything inside comments, string
+It recognises `#[contracterror]` and path-qualified attributes such as
+`#[soroban_sdk::contracterror]`, with whitespace allowed inside the brackets.
+It handles decimal, hexadecimal and implicit discriminants, per-variant
+attributes such as `#[cfg]`, and trailing commas. It ignores comments, string
 literals, raw strings and character literals.
 
-Two known gaps are tracked as issues rather than hidden: fully qualified
-`#[soroban_sdk::contracterror]` attributes are skipped, and discriminants given
-as a named constant are read as implicit. Both are open for contribution.
+Discriminants given as a named constant are still read as implicit.
+This known gap is open for contribution.
 
 ## Repository layout
 
