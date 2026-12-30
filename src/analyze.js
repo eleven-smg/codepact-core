@@ -58,6 +58,7 @@ export function analyze(enums, config = {}) {
 		const seen = new Map()
 
 		for (const variant of declaration.variants) {
+			if (variant.unresolved) continue
 			if (variant.value === null) {
 				report({
 					rule: "implicit-discriminant",

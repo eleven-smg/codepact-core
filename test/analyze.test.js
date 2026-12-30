@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 
 import { analyze, summarize } from "../src/analyze.js"
 import { parseContractErrors } from "../src/parse.js"
+import { toMarkdown, toText } from "../src/report.js"
 
 function declaration(name, file, variants) {
 	return {
@@ -108,6 +109,20 @@ test("ignored rules are dropped", () => {
 
 	assert.equal(analyze(enums).length, 1)
 	assert.equal(analyze(enums, { ignore: ["implicit-discriminant"] }).length, 0)
+})
+
+test("only resolved codes enter rules; only omitted codes trigger implicit warnings", () => {
+	const enums = parseContractErrors([
+		"const BASE: u32 = 200;",
+		"#[contracterror] enum E { A = BASE + 1, B = get_code(2), C }",
+		"#[contracterror] enum F { D = 201, E = UNKNOWN }",
+	].join("\n"))
+	const findings = analyze(enums)
+
+	assert.deepEqual(findings.map((f) => f.rule), ["implicit-discriminant", "code-collision"])
+	assert.match(findings[0].message, /E::C/)
+	assert.match(toText(enums, findings), /unresolved\s+B/)
+	assert.match(toMarkdown(enums, findings), /_unresolved_ \| `E` \| `B`/)
 })
 
 test("summarize counts errors and warnings separately", () => {

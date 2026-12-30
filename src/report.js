@@ -2,6 +2,10 @@
 
 import { summarize } from "./analyze.js"
 
+function codeLabel(variant) {
+	return variant.unresolved ? "unresolved" : "implicit"
+}
+
 /**
  * Human readable output for a terminal.
  *
@@ -18,7 +22,7 @@ export function toText(enums, findings) {
 	for (const declaration of enums) {
 		lines.push(`${declaration.name}  (${declaration.file}:${declaration.line})`)
 		for (const variant of declaration.variants) {
-			const code = variant.value === null ? "implicit" : String(variant.value)
+			const code = variant.value === null ? codeLabel(variant) : String(variant.value)
 			lines.push(`  ${code.padStart(8)}  ${variant.name}`)
 		}
 		lines.push("")
@@ -60,7 +64,7 @@ export function toMarkdown(enums, findings) {
 		for (const variant of declaration.variants) {
 			rows.push({
 				value: variant.value,
-				code: variant.value === null ? "_implicit_" : String(variant.value),
+				code: variant.value === null ? `_${codeLabel(variant)}_` : String(variant.value),
 				enumName: declaration.name,
 				variant: variant.name,
 				source: `${declaration.file}:${variant.line}`,
@@ -69,7 +73,7 @@ export function toMarkdown(enums, findings) {
 	}
 
 	rows.sort((a, b) => {
-		if (a.value === null) return 1
+		if (a.value === null) return b.value === null ? 0 : 1
 		if (b.value === null) return -1
 		return a.value - b.value
 	})

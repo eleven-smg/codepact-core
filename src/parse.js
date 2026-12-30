@@ -15,7 +15,8 @@ const IDENT_CHAR = /[A-Za-z0-9_]/
 /**
  * @typedef {object} Variant
  * @property {string} name
- * @property {number|null} value Explicit discriminant, or null when omitted.
+ * @property {number|null} value Resolved discriminant or null.
+ * @property {boolean} [unresolved] An expression was supplied but could not be resolved.
  * @property {number} line 1-based line number of the variant.
  *
  * @typedef {object} ErrorEnum
@@ -33,6 +34,7 @@ const IDENT_CHAR = /[A-Za-z0-9_]/
 export function parseContractErrors(source, filePath = "<memory>") {
 	const clean = blankComments(source)
 	const lineOffsets = buildLineOffsets(clean)
+	const constants = collectConstants(clean)
 	const found = []
 
 	let cursor = 0
@@ -62,7 +64,12 @@ export function parseContractErrors(source, filePath = "<memory>") {
 			name: identifier.name,
 			file: filePath,
 			line: lineOf(lineOffsets, attributeAt),
-			variants: parseVariants(clean.slice(bodyStart + 1, bodyEnd), bodyStart + 1, lineOffsets),
+			variants: parseVariants(
+				clean.slice(bodyStart + 1, bodyEnd),
+				bodyStart + 1,
+				lineOffsets,
+				constants.get(bodyStart),
+			),
 		})
 
 		cursor = bodyEnd + 1
@@ -148,7 +155,48 @@ function splitEntries(body) {
 	return entries
 }
 
-function parseVariants(body, bodyStart, lineOffsets) {
+// An enum can refer to a constant declared later, but not to a constant in
+// another module. Remember the enclosing scope of each opening brace.
+function collectConstants(clean) {
+	const enclosing = new Map()
+	const scopes = [new Map()]
+	const tokens = /[{}]|\bconst\s+([A-Za-z_]\w*)\s*:(?:\s*u32\s*=\s*(0[xX][\da-fA-F]+|\d+)\s*;)?/g
+	for (const match of clean.matchAll(tokens)) {
+		const scope = scopes.at(-1)
+		if (match[0] === "{") {
+			enclosing.set(match.index, scope)
+			scopes.push(new Map())
+		} else if (match[0] === "}") {
+			if (scopes.length > 1) scopes.pop()
+		} else {
+			const [, name, literal] = match
+			// Don't guess between conditional definitions or evaluate Rust code.
+			scope.set(name, scope.has(name) || !literal ? null : asU32(Number(literal)))
+		}
+	}
+	return enclosing
+}
+
+function asU32(value) {
+	return Number.isInteger(value) && value >= 0 && value <= 0xffffffff ? value : null
+}
+
+function resolveCode(expression, constants) {
+	const parts = expression.split(/([+-])/)
+	if (parts.length > 3) return null
+	const operand = (part) => {
+		const token = part.trim()
+		if (/^(?:0[xX][\da-fA-F]+|\d+)$/.test(token)) return asU32(Number(token))
+		return constants.get(token) ?? null
+	}
+	const left = operand(parts[0])
+	if (parts.length === 1 || left === null) return left
+	const right = operand(parts[2])
+	if (right === null) return null
+	return asU32(parts[1] === "+" ? left + right : left - right)
+}
+
+function parseVariants(body, bodyStart, lineOffsets, constants) {
 	const variants = []
 
 	for (const entry of splitEntries(body)) {
@@ -167,12 +215,14 @@ function parseVariants(body, bodyStart, lineOffsets) {
 		consumed += leading.length
 		text = text.slice(leading.length)
 
-		const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*(?:=\s*(0[xX][0-9a-fA-F]+|\d+))?\s*$/.exec(text)
+		const match = /^([A-Za-z_]\w*)\s*(?:=\s*([\s\S]*))?$/.exec(text.trimEnd())
 		if (!match) continue
 
+		const value = match[2] === undefined ? null : resolveCode(match[2], constants)
 		variants.push({
 			name: match[1],
-			value: match[2] === undefined ? null : Number(match[2]),
+			value,
+			...(match[2] !== undefined && value === null ? { unresolved: true } : {}),
 			line: lineOf(lineOffsets, bodyStart + entry.offset + consumed),
 		})
 	}

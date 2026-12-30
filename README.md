@@ -93,9 +93,13 @@ discriminants, implicit discriminants, per-variant attributes such as `#[cfg]`,
 and trailing commas. It correctly ignores anything inside comments, string
 literals, raw strings and character literals.
 
-Two known gaps are tracked as issues rather than hidden: fully qualified
-`#[soroban_sdk::contracterror]` attributes are skipped, and discriminants given
-as a named constant are read as implicit. Both are open for contribution.
+A simple `const BASE: u32 = 200;` in the same scope can be used as `BASE`
+or with a single addition or subtraction, such as `BASE + 1`. Operands can
+be decimal or hexadecimal literals or these constants. Unknown names, more
+complex expressions and results outside the u32 range are shown as
+`unresolved` and skipped by the rules. Only omitted values are implicit.
+
+Fully qualified `#[soroban_sdk::contracterror]` attributes are not yet recognised.
 
 ## Repository layout
 

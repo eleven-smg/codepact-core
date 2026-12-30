@@ -32,6 +32,30 @@ test("reads variant names, explicit codes and hexadecimal codes", () => {
 	)
 })
 
+test("resolves literal u32 constants and one offset in the same scope", () => {
+	const [declaration] = parseContractErrors([
+		"const BASE: u32 = 0xc8;",
+		"#[contracterror]",
+		"enum E { First = BASE, Second = BASE + 1, Last = END - 0x01 }",
+		"pub const END: u32 = 210;",
+		"mod other { const BASE: u32 = 500; }",
+	].join("\n"))
+
+	assert.deepEqual(declaration.variants.map((v) => v.value), [200, 201, 209])
+})
+
+test("keeps unsupported expressions separate from omitted discriminants", () => {
+	const [declaration] = parseContractErrors([
+		"// const MISSING: u32 = 23;",
+		"#[contracterror]",
+		"enum E { A, B = MISSING, C = 8 * 2, D = 0 - 1, E = 0xffffffff + 1 }",
+	].join("\n"))
+
+	assert.deepEqual(declaration.variants.map((v) => [v.value, v.unresolved ?? false]), [
+		[null, false], [null, true], [null, true], [null, true], [null, true],
+	])
+})
+
 test("ignores the attribute inside comments", () => {
 	const source = [
 		"/// Historically this was #[contracterror] but it was removed.",
